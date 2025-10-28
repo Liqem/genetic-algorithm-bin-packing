@@ -1,4 +1,3 @@
-# ADD COMMENTS
 import random
 import matplotlib.pyplot as plt
 import os
@@ -6,8 +5,8 @@ import csv
 from pathlib import Path
 
 # Results directory
-RESULTS_DIR = Path("results")
-RESULTS_DIR.mkdir(exist_ok=True)
+results_dir = Path("results")
+results_dir.mkdir(exist_ok=True)
 
 
 #Number of chromosomes in population(p), crossover probability(pc) and evaluation budget(eval_budget)
@@ -24,7 +23,7 @@ k = int(input())
 
 print("Choose problem mode (1 for bpp1 or 2 for bpp2):")
 mode_in = input().strip()
-P_MODE = "bpp1" if mode_in == "1" else "bpp2"
+p_mode = "bpp1" if mode_in == "1" else "bpp2"
 
 print("Enter mutation probability pm (e.g., 0.01 or 0.05):")
 pm = float(input())
@@ -39,6 +38,7 @@ num_runs = int(input())
 def uniform_crossover(parent1, parent2):
     child = []
     for x in range(len(parent1)):
+        # Adding a gene from either parent with 50% chance
         if random.random() >= 0.5:
             child.append(parent1[x])
         else:
@@ -46,12 +46,12 @@ def uniform_crossover(parent1, parent2):
     return child
 
 # Fitness function; computes fitness based on bin load imbalance
-def fitness_of(chromosome, b, k, P_MODE):
+def fitness_of(chromosome, b, k, p_mode):
     # Compute bin loads
     sums = [0.0] * b
     for i in range(k):
         # weight calculation differs between BPP1 and BPP2
-        if P_MODE == "bpp1":
+        if p_mode == "bpp1":
             w = (i + 1)
         else:
             w = ((i + 1) ** 2) / 2.0
@@ -61,18 +61,19 @@ def fitness_of(chromosome, b, k, P_MODE):
 
 # Tournament selection function; selects the best chromosome from a random sample of size t and returns a copy
 def tournament_selection(population, fitness, t):
-    tournamentChromosome = []
-    tournamentFitness = []
+    tournament_chromosome = []
+    tournament_fitness = []
+    # Select t random chromosomes for the tournament
     for _ in range(t):
-        chromIndex = random.randint(0, len(population) - 1)
-        tournamentChromosome.append(population[chromIndex])
-        tournamentFitness.append(fitness[chromIndex])
-    return tournamentChromosome[tournamentFitness.index(max(tournamentFitness))][:]
+        chrom_index = random.randint(0, len(population) - 1)
+        tournament_chromosome.append(population[chrom_index])
+        tournament_fitness.append(fitness[chrom_index])
+    # Return the chromosome with the highest fitness from the tournament
+    return tournament_chromosome[tournament_fitness.index(max(tournament_fitness))][:]
 
 # Single trial run function; runs the GA for one seed value and logs results
 def run_single_trial(seed_val):
     random.seed(seed_val)
-
     # Create initial population by random assignment of items to bins
     population = []
     for _ in range(p):
@@ -85,7 +86,7 @@ def run_single_trial(seed_val):
     fitness = []
     d_list = []
     for chromosome in population:
-        f, d = fitness_of(chromosome, b, k, P_MODE)
+        f, d = fitness_of(chromosome, b, k, p_mode)
         fitness.append(f)
         d_list.append(d)
 
@@ -108,25 +109,23 @@ def run_single_trial(seed_val):
             # parent selection
             parent1 = tournament_selection(population, fitness, t)
             parent2 = tournament_selection(population, fitness, t)
-
-            # crossover
+            
             if random.random() <= pc:
                 child = uniform_crossover(parent1, parent2)
             else:
                 child = parent1[:]
 
-            # mutation
             for gene_i in range(len(child)):
                 if random.random() <= pm:
                     child[gene_i] = random.randint(1, b)
 
             # Evaluate child fitness and update global best if needed
-            childFitness, childD = fitness_of(child, b, k, P_MODE)
+            child_fitness, child_d = fitness_of(child, b, k, p_mode)
             population2.append(child)
             evals += 1
 
-            if childFitness > best_fit:
-                best_fit = childFitness
+            if child_fitness > best_fit:
+                best_fit = child_fitness
                 best_chrom = child[:]
 
             # Log current best fitness for plotting
@@ -144,14 +143,14 @@ def run_single_trial(seed_val):
         fitness = []
         d_list = []
         for chromosome in population:
-            f, d = fitness_of(chromosome, b, k, P_MODE)
+            f, d = fitness_of(chromosome, b, k, p_mode)
             fitness.append(f)
             d_list.append(d)
 
     # Calculate best difference for final best chromosome
     best_sums = [0.0] * b
     for i, gene in enumerate(best_chrom):
-        if P_MODE == "bpp1":
+        if p_mode == "bpp1":
             w = (i + 1)
         else:
             w = ((i + 1) ** 2) / 2.0
@@ -164,13 +163,13 @@ def run_single_trial(seed_val):
     plt.plot(xs, ys)
     plt.xlabel('Evaluations')
     plt.ylabel('Best Fitness')
-    plt.title(f"{P_MODE.upper()} progress (pm={pm}, t={t}, seed={seed_val})")
-    plot_name = f"{P_MODE}_pm{pm}_t{t}_seed{seed_val}.png"
+    plt.title(f"{p_mode.upper()} progress (pm={pm}, t={t}, seed={seed_val})")
+    plot_name = f"{p_mode}_pm{pm}_t{t}_seed{seed_val}.png"
     plt.tight_layout()
-    plt.savefig(RESULTS_DIR / plot_name, dpi=200)
+    plt.savefig(results_dir / plot_name, dpi=200)
     plt.close()
 
-    summary_csv = RESULTS_DIR / f"results_{P_MODE}.csv"
+    summary_csv = results_dir / f"results_{p_mode}.csv"
     new_file = not summary_csv.exists()
 
     with summary_csv.open("a", newline="") as f:
@@ -181,9 +180,9 @@ def run_single_trial(seed_val):
                 "best_fitness","best_d","final_evals","plot"
             ])
         writer.writerow([
-            P_MODE, p, pm, t, pc, eval_budget, seed_val,
+            p_mode, p, pm, t, pc, eval_budget, seed_val,
             f"{best_fit:.10f}", f"{best_d:.10f}",
-            xs[-1], str(RESULTS_DIR / plot_name)
+            xs[-1], str(results_dir / plot_name)
         ])
 
     # Print summary as a confirmation check
