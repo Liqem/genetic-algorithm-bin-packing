@@ -12,8 +12,8 @@ def plot_summary(df, problem):
     fig, ax = plt.subplots(figsize=(6,4))
     bar_width = 0.35
     x_positions = [0, 1, 3, 4]  # spacing for grouped bars
-    labels = [r"$p_m$=0.01, t=3", r"$p_m$=0.05, t=3",
-              r"$p_m$=0.01, t=7", r"$p_m$=0.05, t=7"]
+    labels = [r"$p_m$=0.01, t=3", r"$p_m$=0.01, t=7",
+              r"$p_m$=0.05, t=3", r"$p_m$=0.05, t=7"]
 
     ax.bar(x_positions, summary["best_fitness"], color="steelblue", width=bar_width)
     ax.set_xticks(x_positions)
