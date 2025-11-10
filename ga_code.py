@@ -3,9 +3,7 @@ import matplotlib.pyplot as plt
 import csv
 from pathlib import Path
 
-# ----------------------------
 # Setup
-# ----------------------------
 results_dir = Path("results")
 results_dir.mkdir(exist_ok=True)
 
@@ -13,9 +11,7 @@ DEFAULT_PC = 0.8
 DEFAULT_EVAL_BUDGET = 10000
 
 
-# ----------------------------
-# Crossover operators (uniform used here)
-# ----------------------------
+# Crossover operators
 def uniform_crossover(parent1, parent2):
     child = []
     for x in range(len(parent1)):
@@ -30,9 +26,7 @@ def make_crossover(xover_type):
         raise ValueError(f"Unknown crossover type: {xover_type}")
 
 
-# ----------------------------
-# Fitness
-# ----------------------------
+# Fitness Operators
 def fitness_of(chromosome, b, k, p_mode):
     sums = [0.0] * b
     for i in range(k):
@@ -42,9 +36,7 @@ def fitness_of(chromosome, b, k, p_mode):
     return 100.0 / (1.0 + d), d
 
 
-# ----------------------------
-# Selection
-# ----------------------------
+# Selection Operators
 def tournament_selection(population, fitness, t):
     t = max(1, min(t, len(population)))
     best_idx = None
@@ -57,80 +49,14 @@ def tournament_selection(population, fitness, t):
     return population[best_idx][:]
 
 
-# ----------------------------
 # Single trial runner
-# ----------------------------
 def run_single_trial(seed_val, *, p, pc, eval_budget, b, k, p_mode, pm, t, xover_type):
-    """
-    Run a single genetic-algorithm trial with deterministic seeding, logging, plotting, and CSV summary output.
-    This function executes a GA experiment from initialization through iterative evolution until a
-    specified evaluation budget is exhausted. It performs elitism (keeps the current best individual),
-    tournament selection, optional crossover (controlled by pc), per-gene uniform mutation (controlled
-    by pm), and recomputes a problem-specific dispersion measure best_d at the end. Progress (best
-    fitness vs. evaluations) is plotted and saved as a PNG and a one-line summary is appended to a CSV
-    file in the externally provided `results_dir`.
-    @param seed_val        int
-        Seed value used to initialize the Python random number generator (calls random.seed).
-    @param p               int
-        Population size (number of chromosomes per generation).
-    @param pc              float
-        Crossover probability (0.0..1.0). For each offspring, crossover is applied with probability pc;
-        otherwise a parent is copied.
-    @param eval_budget     int
-        Maximum number of fitness evaluations allowed. The initial population evaluation counts towards
-        this budget (initialization evaluates p individuals).
-    @param b               int
-        Number of bins / maximum allele value. Genes are integers in [1..b].
-    @param k               int
-        Chromosome length (number of genes).
-    @param p_mode          str
-        Problem mode identifier (e.g. "bpp1", other modes expected by fitness_of). Determines how
-        gene positions are weighted when computing fitness and when recomputing best_d.
-    @param pm              float
-        Per-gene mutation probability (0.0..1.0). When a mutation happens the gene is replaced by a
-        new random integer in [1..b].
-    @param t               int
-        Tournament size used by tournament_selection to pick parents.
-    @param xover_type      str
-        Key/name passed to make_crossover(...) to obtain the crossover function used when crossover
-        is applied.
-    @returns tuple(float, float, list[int])
-        A triple (best_fit, best_d, best_chrom):
-        - best_fit: best fitness value found (float).
-        - best_d: recomputed dispersion/difference measure between the largest and smallest weighted
-          bin sums for the best chromosome (float).
-        - best_chrom: a copy of the best chromosome found (list of ints, length k).
-    @sideeffects
-        - Calls external helpers: make_crossover(xover_type), fitness_of(...), tournament_selection(...).
-        - Uses and seeds the global random module (random.seed(seed_val)).
-        - Produces a matplotlib plot (plt) of best fitness vs. evaluations and saves it to
-          results_dir / "<p_mode>_pm{pm}_t{t}_p{p}_xuniform_seed{seed_val}.png".
-        - Appends a CSV line to results_dir / f"results_{p_mode}.csv", creating the file with a header
-          row if it does not already exist.
-        - Prints a short completion message to stdout.
-    @notes
-        - The function assumes the following names/objects are defined in the calling module/global scope:
-          results_dir (path-like), plt (matplotlib.pyplot), csv (module), make_crossover, fitness_of,
-          tournament_selection. Missing names will raise NameError.
-        - Elitism policy: the current best chromosome is copied unchanged into the next generation.
-        - Evaluation accounting: the initial population generation is evaluated and counts toward
-          eval_budget. Each new child evaluation increments the counter; if the budget ends mid-generation
-          the code pads the remainder of the next population by copying individuals from the previous
-          population to preserve population size.
-        - The recomputed best_d is obtained by aggregating position-weighted contributions into b bins:
-          for each gene (index i, 0-based) with allele value g in 1..b add weight w to bin (g-1), where
-          w = (i+1) if p_mode == "bpp1" else ((i+1)**2)/2.0 (this matches the fitness weighting used
-          by fitness_of for the supported p_mode values).
-    @raises
-        - ValueError: if numeric arguments are out of expected ranges (e.g., p <= 0, k <= 0, b <= 0) — the
-          implementation does not explicitly validate these but downstream calls or behavior will fail or
-          be meaningless.
-        - NameError: if required globals (results_dir, plt, csv, helper functions) are not available.
-        - Any exception propagated from the helper functions (make_crossover, fitness_of,
-          tournament_selection) or from I/O (filesystem) operations.
-    @example
-        >>> # Assuming the required helpers and results_dir are available in scope:
-        >>> run_single_trial(42, p=100, pc=0.7, eval_budget=10000, b=10, k=50, p_mode="bpp1", pm=0.01, t=3, xover_type="uniform")
+    """Run one GA trial with deterministic seeding, logging, plotting, and CSV summary.
+    Performs elitism, tournament selection, optional crossover (pc), per-gene mutation (pm),
+    and stops when eval_budget is reached. Saves a progress plot and appends a CSV line.
+    Args: seed_val, p, pc, eval_budget, b, k, p_mode, pm, t, xover_type
+    Returns: (best_fit, best_d, best_chrom)
+    Side-effects: seeds random, writes files to results_dir, uses make_crossover/fitness_of/tournament_selection.
     """
     if not (isinstance(p, int) and p > 0):
         raise ValueError("p must be a positive int")
@@ -167,7 +93,8 @@ def run_single_trial(seed_val, *, p, pc, eval_budget, b, k, p_mode, pm, t, xover
 
     # GA loop
     while evals < eval_budget:
-        population2 = [best_chrom[:]]  # elitism
+        # Elitism: carry best forward
+        population2 = [best_chrom[:]]
         while len(population2) < p and evals < eval_budget:
             parent1 = tournament_selection(population, fitness, t)
             parent2 = tournament_selection(population, fitness, t)
@@ -176,7 +103,7 @@ def run_single_trial(seed_val, *, p, pc, eval_budget, b, k, p_mode, pm, t, xover
                 crossover_fn(parent1, parent2) if random.random() <= pc else parent1[:]
             )
 
-            # mutation
+            # Mutation
             for gene_i in range(len(child)):
                 if random.random() <= pm:
                     child[gene_i] = random.randint(1, b)
@@ -266,9 +193,7 @@ def run_single_trial(seed_val, *, p, pc, eval_budget, b, k, p_mode, pm, t, xover
     return best_fit, best_d, best_chrom[:]
 
 
-# ----------------------------
 # Extended Parameter Sweep (population/selection/mutation)
-# ----------------------------
 def run_extended_parameter_sweep(b, k, p_mode, seeds):
     p_list = [50, 100, 200]
     t_list = [2, 5, 9]
@@ -297,9 +222,7 @@ def run_extended_parameter_sweep(b, k, p_mode, seeds):
                     )
 
 
-# ----------------------------
 # Simple menu: single run or extended sweep
-# ----------------------------
 def main():
     print("Choose mode:")
     print("  1) Single run")
