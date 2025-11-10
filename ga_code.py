@@ -1,33 +1,50 @@
-import random
-import matplotlib.pyplot as plt
+# ga_code.py
+"""
+GA for 1D bin packing (BPP1: linear weights, BPP2: quadratic weights).
+- Two modes: "bpp1" or "bpp2".
+- Either run a single config or a small sweep over (p, t, pm).
+- Writes one PNG progress plot per run and appends to results/results_{problem}.csv.
+"""
+
+from __future__ import annotations
+
 import csv
+import random
 from pathlib import Path
 
-# Setup
+import matplotlib.pyplot as plt
+
+# Output folder
 results_dir = Path("results")
 results_dir.mkdir(exist_ok=True)
 
+# Defaults used across “quick” runs
 DEFAULT_PC = 0.8
 DEFAULT_EVAL_BUDGET = 10000
 
 
-# Crossover operators
+# Crossover
 def uniform_crossover(parent1, parent2):
+    """Per-gene 50/50 pick from parents—simple and works fine here."""
     child = []
-    for x in range(len(parent1)):
-        child.append(parent1[x] if random.random() >= 0.5 else parent2[x])
+    for i in range(len(parent1)):
+        child.append(parent1[i] if random.random() >= 0.5 else parent2[i])
     return child
 
 
-def make_crossover(xover_type):
+def make_crossover(xover_type: str):
+    """Tiny switch in case we ever add more operators."""
     if xover_type == "uniform":
         return uniform_crossover
-    else:
-        raise ValueError(f"Unknown crossover type: {xover_type}")
+    raise ValueError(f"Unknown crossover type: {xover_type}")
 
 
-# Fitness Operators
-def fitness_of(chromosome, b, k, p_mode):
+# Fitness
+def fitness_of(chromosome, b: int, k: int, p_mode: str):
+    """
+    Map chromosome -> bin loads -> imbalance d -> fitness.
+    BPP1 uses w_i = i+1; BPP2 uses w_i = (i+1)^2 / 2. Larger fitness = smaller d.
+    """
     sums = [0.0] * b
     for i in range(k):
         w = (i + 1) if p_mode == "bpp1" else ((i + 1) ** 2) / 2.0
@@ -36,11 +53,14 @@ def fitness_of(chromosome, b, k, p_mode):
     return 100.0 / (1.0 + d), d
 
 
-# Selection Operators
-def tournament_selection(population, fitness, t):
+# Selection
+def tournament_selection(population, fitness, t: int):
+    """
+    t-way tournament (with replacement). Clamp t to [1, |pop|] and return a copy.
+    """
     t = max(1, min(t, len(population)))
     best_idx = None
-    best_fit = -1.0
+    best_fit = float("-inf")
     for _ in range(t):
         idx = random.randint(0, len(population) - 1)
         if fitness[idx] > best_fit:
@@ -49,15 +69,26 @@ def tournament_selection(population, fitness, t):
     return population[best_idx][:]
 
 
-# Single trial runner
-def run_single_trial(seed_val, *, p, pc, eval_budget, b, k, p_mode, pm, t, xover_type):
-    """Run one GA trial with deterministic seeding, logging, plotting, and CSV summary.
-    Performs elitism, tournament selection, optional crossover (pc), per-gene mutation (pm),
-    and stops when eval_budget is reached. Saves a progress plot and appends a CSV line.
-    Args: seed_val, p, pc, eval_budget, b, k, p_mode, pm, t, xover_type
-    Returns: (best_fit, best_d, best_chrom)
-    Side-effects: seeds random, writes files to results_dir, uses make_crossover/fitness_of/tournament_selection.
+# One full GA run
+def run_single_trial(
+    seed_val: int,
+    *,
+    p: int,
+    pc: float,
+    eval_budget: int,
+    b: int,
+    k: int,
+    p_mode: str,
+    pm: float,
+    t: int,
+    xover_type: str,
+):
     """
+    One GA run from scratch until the evaluation budget is spent.
+    Keeps a simple progress trace (best-so-far vs evaluations), saves a PNG,
+    and appends one row to results/results_{problem}.csv.
+    """
+    # Light sanity checks (fail fast on obvious typos)
     if not (isinstance(p, int) and p > 0):
         raise ValueError("p must be a positive int")
     if not (isinstance(b, int) and b > 0):
@@ -78,61 +109,58 @@ def run_single_trial(seed_val, *, p, pc, eval_budget, b, k, p_mode, pm, t, xover
     random.seed(seed_val)
     crossover_fn = make_crossover(xover_type)
 
-    # Initial population
+    # Init population uniformly at random over bins 1..b
     population = [[random.randint(1, b) for _ in range(k)] for _ in range(p)]
-    fitness = []
-    for chromosome in population:
-        f, _ = fitness_of(chromosome, b, k, p_mode)
-        fitness.append(f)
+    fitness = [fitness_of(ch, b, k, p_mode)[0] for ch in population]
 
+    # Track best-so-far
     best_fit = max(fitness)
     best_chrom = population[fitness.index(best_fit)][:]
 
-    evals = p
+    evals = p  # initial pop has been “evaluated”
     log = [(evals, best_fit)]
 
-    # GA loop
+    # Main loop: replace whole population per generation (elitism = 1)
     while evals < eval_budget:
-        # Elitism: carry best forward
-        population2 = [best_chrom[:]]
-        while len(population2) < p and evals < eval_budget:
-            parent1 = tournament_selection(population, fitness, t)
-            parent2 = tournament_selection(population, fitness, t)
+        next_pop = [best_chrom[:]]  # carry the elite forward
 
-            child = (
-                crossover_fn(parent1, parent2) if random.random() <= pc else parent1[:]
-            )
+        while len(next_pop) < p and evals < eval_budget:
+            p1 = tournament_selection(population, fitness, t)
+            p2 = tournament_selection(population, fitness, t)
 
-            # Mutation
-            for gene_i in range(len(child)):
+            # Crossover or straight copy
+            child = crossover_fn(p1, p2) if random.random() <= pc else p1[:]
+
+            # Per-gene mutation
+            for gi in range(len(child)):
                 if random.random() <= pm:
-                    child[gene_i] = random.randint(1, b)
+                    child[gi] = random.randint(1, b)
 
-            child_fitness, _ = fitness_of(child, b, k, p_mode)
-            population2.append(child)
+            # Evaluate child; update elite if better
+            child_fit, _ = fitness_of(child, b, k, p_mode)
+            next_pop.append(child)
             evals += 1
-
-            if child_fitness > best_fit:
-                best_fit = child_fitness
+            if child_fit > best_fit:
+                best_fit = child_fit
                 best_chrom = child[:]
             log.append((evals, best_fit))
 
-        # If budget ended mid-generation, pad with old pop to keep size
-        while len(population2) < p:
+        # If the budget ended mid-gen, pad to keep shape (analysis stays simple)
+        while len(next_pop) < p:
             idx = random.randint(0, len(population) - 1)
-            population2.append(population[idx][:])
+            next_pop.append(population[idx][:])
 
-        population = population2
+        population = next_pop
         fitness = [fitness_of(ch, b, k, p_mode)[0] for ch in population]
 
-    # best_d recompute
+    # Compute best_d cleanly from the final elite
     best_sums = [0.0] * b
     for i, gene in enumerate(best_chrom):
         w = (i + 1) if p_mode == "bpp1" else ((i + 1) ** 2) / 2.0
         best_sums[gene - 1] += w
     best_d = max(best_sums) - min(best_sums)
 
-    # Plot progress
+    # Quick progress plot (fits in the figures)
     xs, ys = zip(*log)
     plt.figure()
     plt.plot(xs, ys)
@@ -146,7 +174,7 @@ def run_single_trial(seed_val, *, p, pc, eval_budget, b, k, p_mode, pm, t, xover
     plt.savefig(results_dir / plot_name, dpi=200)
     plt.close()
 
-    # CSV append
+    # Append a single-line summary (easy to aggregate later)
     summary_csv = results_dir / f"results_{p_mode}.csv"
     new_file = not summary_csv.exists()
     with summary_csv.open("a", newline="") as f:
@@ -193,20 +221,23 @@ def run_single_trial(seed_val, *, p, pc, eval_budget, b, k, p_mode, pm, t, xover
     return best_fit, best_d, best_chrom[:]
 
 
-# Extended Parameter Sweep (population/selection/mutation)
-def run_extended_parameter_sweep(b, k, p_mode, seeds):
+# Small sweep used in the “extended parameter grid” bit
+def run_extended_parameter_sweep(b: int, k: int, p_mode: str, seeds):
+    """Grid over (p, t, pm). Enough to see trends without exploding runtime."""
     p_list = [50, 100, 200]
     t_list = [2, 5, 9]
     pm_list = [0.005, 0.01, 0.02]
     pc = DEFAULT_PC
     eval_budget = DEFAULT_EVAL_BUDGET
     xover_type = "uniform"
+
     for p in p_list:
         for t in t_list:
             for pm in pm_list:
                 for seed in seeds:
                     print(
-                        f"[SWEEP] {p_mode} p={p} t={t} pm={pm} xover={xover_type} budget={eval_budget} seed={seed}"
+                        f"[SWEEP] {p_mode} p={p} t={t} pm={pm} xover={xover_type} "
+                        f"budget={eval_budget} seed={seed}"
                     )
                     run_single_trial(
                         seed,
@@ -222,14 +253,14 @@ def run_extended_parameter_sweep(b, k, p_mode, seeds):
                     )
 
 
-# Simple menu: single run or extended sweep
+# Simple CLI
 def main():
     print("Choose mode:")
     print("  1) Single run")
     print("  2) Extended parameter sweep (p, t, pm)")
     choice = input().strip()
 
-    # Problem settings
+    # Problem basics (kept interactive so you can match earlier runs)
     print("Enter b (number of bins):")
     b = int(input())
     print("Enter k (number of items):")
@@ -250,6 +281,7 @@ def main():
         print("Enter tournament size t (e.g., 3 or 7):")
         t = int(input())
         xover_type = "uniform"
+
         print("How many runs (trials) for this config?")
         num_runs = int(input())
         seeds = []
@@ -269,7 +301,6 @@ def main():
                 t=t,
                 xover_type=xover_type,
             )
-
     elif choice == "2":
         print("How many seeds per configuration? (e.g., 5)")
         num_seeds = int(input())
