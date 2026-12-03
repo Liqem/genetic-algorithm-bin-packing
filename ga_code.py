@@ -249,8 +249,8 @@ def run_extended_parameter_sweep(b: int, k: int, p_mode: str, seeds):
                     )
 
 
-# Simple CLI
-def main():
+# Interactive mode (kept for running without arguments)
+def interactive_main():
     print("Choose mode:")
     print("  1) Single run")
     print("  2) Extended parameter sweep (p, t, pm)")
@@ -306,6 +306,62 @@ def main():
         run_extended_parameter_sweep(b, k, p_mode, seeds)
     else:
         print("Invalid choice.")
+
+
+# Command-line interface
+def build_parser():
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Genetic algorithm for 1D bin packing (BPP1: linear weights, "
+        "BPP2: quadratic weights). Run with no arguments for interactive prompts.",
+    )
+    sub = parser.add_subparsers(dest="command")
+
+    def common(p):
+        p.add_argument("--problem", choices=["bpp1", "bpp2"], required=True)
+        p.add_argument("--bins", "-b", type=int, required=True, help="number of bins")
+        p.add_argument("--items", "-k", type=int, required=True, help="number of items")
+
+    run = sub.add_parser("run", help="single configuration over one or more seeds")
+    common(run)
+    run.add_argument("--population", "-p", type=int, default=100)
+    run.add_argument("--crossover-prob", type=float, default=DEFAULT_PC)
+    run.add_argument("--mutation-prob", type=float, default=0.01)
+    run.add_argument("--tournament", "-t", type=int, default=3)
+    run.add_argument("--budget", type=int, default=DEFAULT_EVAL_BUDGET,
+                     help="fitness evaluations per run")
+    run.add_argument("--seeds", type=int, nargs="+", default=[101],
+                     help="one run per seed")
+
+    sweep = sub.add_parser("sweep", help="grid over population, tournament size, mutation rate")
+    common(sweep)
+    sweep.add_argument("--num-seeds", type=int, default=5)
+    sweep.add_argument("--first-seed", type=int, default=101)
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    if args.command is None:
+        return interactive_main()
+    if args.command == "run":
+        for seed in args.seeds:
+            run_single_trial(
+                seed,
+                p=args.population,
+                pc=args.crossover_prob,
+                eval_budget=args.budget,
+                b=args.bins,
+                k=args.items,
+                p_mode=args.problem,
+                pm=args.mutation_prob,
+                t=args.tournament,
+                xover_type="uniform",
+            )
+    else:
+        seeds = [args.first_seed + i for i in range(args.num_seeds)]
+        run_extended_parameter_sweep(args.bins, args.items, args.problem, seeds)
 
 
 if __name__ == "__main__":

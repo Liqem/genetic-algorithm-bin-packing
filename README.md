@@ -62,14 +62,21 @@ imbalances far larger.
 
 ```bash
 pip install -r requirements.txt
-python ga_code.py          # interactive: single run or the extended sweep
-python summarise_results.py # mean / std / best fitness tables
-python plot_generation.py   # regenerate the figures from results/
+
+# one configuration, several seeds
+python ga_code.py run --problem bpp1 -b 10 -k 100 -p 50 -t 9 --mutation-prob 0.005 --seeds 101 102 103
+
+# the extended grid over population, tournament size and mutation rate
+python ga_code.py sweep --problem bpp2 -b 10 -k 100 --num-seeds 5 --first-seed 101
+
+python ga_code.py --help    # all options (running with no arguments gives interactive prompts)
+python summarise_results.py  # mean / std / best fitness tables
+python plot_generation.py    # regenerate the figures from results/
 ```
 
-`ga_code.py` asks for the number of bins and items, the problem variant and
-the GA parameters. Use the same `b` and `k` as the problem you want to study:
-[SET b AND k USED FOR THE REPORTED RUNS].
+`-b` is the number of bins and `-k` the number of items. Each run appends a
+row to `results/results_<problem>.csv` and saves a progress plot.
+[SET b AND k USED FOR THE REPORTED RUNS]
 
 ### Tests
 
@@ -79,7 +86,7 @@ pytest
 ```
 
 The tests cover the fitness function for both problems, tournament selection,
-uniform crossover, parameter validation, and that runs are reproducible for a
+uniform crossover, parameter validation, the command-line interface, and that runs are reproducible for a
 given seed and improve on a random assignment.
 
 ## Project structure

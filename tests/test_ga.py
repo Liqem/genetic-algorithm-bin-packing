@@ -62,3 +62,17 @@ def test_invalid_parameters_rejected(tmp_path, monkeypatch):
     monkeypatch.setattr(ga, "results_dir", tmp_path)
     with pytest.raises(ValueError):
         ga.run_single_trial(1, p=10, pc=2.0, eval_budget=100, b=2, k=4, p_mode="bpp1", pm=0.1, t=2, xover_type="uniform")
+
+
+def test_cli_run_writes_results(tmp_path, monkeypatch):
+    monkeypatch.setattr(ga, "results_dir", tmp_path)
+    ga.main(["run", "--problem", "bpp1", "-b", "4", "-k", "20", "-p", "10",
+             "--budget", "200", "--seeds", "1", "2"])
+    lines = (tmp_path / "results_bpp1.csv").read_text().splitlines()
+    assert lines[0].startswith("problem,p,pm,t")
+    assert len(lines) == 3
+
+
+def test_cli_rejects_missing_arguments():
+    with pytest.raises(SystemExit):
+        ga.main(["run", "--problem", "bpp1"])
