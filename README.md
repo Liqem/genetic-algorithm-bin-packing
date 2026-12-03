@@ -33,7 +33,7 @@ The GA maximises `fitness = 100 / (1 + d)`, so a perfect split scores 100.
 An extended grid over population `p` in {50, 100, 200}, tournament size `t` in
 {2, 5, 9} and mutation rate `pm` in {0.005, 0.01, 0.02}, with 5 seeds per
 configuration, plus a focused comparison of four configurations
-(`pm` in {0.01, 0.05} by `t` in {3, 7}) over 10 seeds each.
+(`pm` in {0.01, 0.05} by `t` in {3, 7}, `p=100`) over 10 seeds each (one BPP2 run is missing from the data).
 
 Raw results are in `results/results_bpp1.csv` and `results/results_bpp2.csv`,
 per-run convergence traces in `results/traces/`, and summary figures in
@@ -48,9 +48,9 @@ Mean final imbalance `d` (lower is better), best and worst grid configurations:
 | BPP1 | p=50, t=9, pm=0.005 | 49.2 | p=200, t=2, pm=0.02 | 1133.4 |
 | BPP2 | p=50, t=9, pm=0.005 | 63,128 | p=200, t=2, pm=0.02 | 394,403 |
 
-- **Selection pressure dominates.** Large tournaments (`t=9`) beat small ones (`t=2`) by an order of magnitude or more.
-- **Smaller populations win under a fixed budget.** With only 10,000 evaluations, `p=50` gets many more generations than `p=200`.
-- **Low mutation is better here.** `pm=0.005` did best, and a high rate (`pm=0.05`) was the worst of the focused comparison.
+- **Selection pressure matters most.** Averaged over the grid, `t=9` gives about 3x lower imbalance than `t=2` on BPP1 (245 vs 721) and about 2x lower on BPP2.
+- **Smaller populations win under a fixed budget.** With only 10,000 evaluations, `p=50` gets many more generations than `p=200` (BPP1 mean d 299 vs 605).
+- **Low mutation is better here.** `pm=0.005` did best across the grid, and `pm=0.05` was clearly worse than `pm=0.01` in the focused comparison for both `t=3` and `t=7`.
 
 These trends hold for both problems, but the weights in BPP2 make its absolute
 imbalances far larger.
