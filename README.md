@@ -8,6 +8,8 @@ tournament size and mutation rate affect solution quality.
 
 A genetic algorithm for the 1D bin-packing problem, written from scratch in Python.
 
+The GA, the experiments and their analysis are my own work. The tests, command-line interface, results-schema repair and this README were added afterwards, with help from Claude Code.
+
 ## The problem
 
 Distribute `k` items across `b` bins so the bins are as evenly loaded as
@@ -64,10 +66,10 @@ imbalances far larger.
 pip install -r requirements.txt
 
 # one configuration, several seeds
-python ga_code.py run --problem bpp1 -b 10 -k 100 -p 50 -t 9 --mutation-prob 0.005 --seeds 101 102 103
+python ga_code.py run --problem bpp1 -b 10 -k 500 -p 100 -t 7 --mutation-prob 0.01 --seeds 101 102 103
 
 # the extended grid over population, tournament size and mutation rate
-python ga_code.py sweep --problem bpp2 -b 10 -k 100 --num-seeds 5 --first-seed 101
+python ga_code.py sweep --problem bpp2 -b 50 -k 500 --num-seeds 5 --first-seed 101
 
 python ga_code.py --help    # all options (running with no arguments gives interactive prompts)
 python summarise_results.py  # mean / std / best fitness tables
@@ -76,7 +78,7 @@ python plot_generation.py    # regenerate the figures from results/
 
 `-b` is the number of bins and `-k` the number of items. Each run appends a
 row to `results/results_<problem>.csv` and saves a progress plot.
-[SET b AND k USED FOR THE REPORTED RUNS]
+The problem sizes used are BPP1 (`-b 10 -k 500`, item weights `i`) and BPP2 (`-b 50 -k 500`, item weights `i^2 / 2`).
 
 ### Tests
 
