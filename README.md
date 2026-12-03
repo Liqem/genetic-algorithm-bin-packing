@@ -1,12 +1,10 @@
-# Nature-Inspired Optimisation: a Genetic Algorithm for Bin Packing
+# A Genetic Algorithm for Bin Packing
 
 ![CI](https://github.com/Liqem/genetic-algorithm-bin-packing/actions/workflows/ci.yml/badge.svg)
 
 A from-scratch genetic algorithm (GA) in pure Python for the 1D bin-packing /
 load-balancing problem, with a systematic study of how population size,
 tournament size and mutation rate affect solution quality.
-
-A genetic algorithm for the 1D bin-packing problem, written from scratch in Python.
 
 The GA, the experiments and their analysis are my own work. The tests, command-line interface, results-schema repair and this README were added afterwards, with help from Claude Code.
 
