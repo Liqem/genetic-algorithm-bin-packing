@@ -30,33 +30,15 @@ The GA maximises `fitness = 100 / (1 + d)`, so a perfect split scores 100.
 
 ## Experiments
 
-An extended grid over population `p` in {50, 100, 200}, tournament size `t` in
-{2, 5, 9} and mutation rate `pm` in {0.005, 0.01, 0.02}, with 5 seeds per
-configuration, plus a focused comparison of four configurations
-(`pm` in {0.01, 0.05} by `t` in {3, 7}, `p=100`) over 10 seeds each (one BPP2 run is missing from the data).
+The code supports single runs and a parameter sweep over population size,
+tournament size and mutation rate, with several random seeds per configuration
+and a fixed budget of fitness evaluations so configurations are compared fairly.
 
 Raw results are in `results/results_bpp1.csv` and `results/results_bpp2.csv`,
 per-run convergence traces in `results/traces/`, and summary figures in
-`results/`.
-
-### What the results show
-
-Mean final imbalance `d` (lower is better), best and worst grid configurations:
-
-| Problem | Best configuration | Mean d | Worst configuration | Mean d |
-|---------|--------------------|--------|---------------------|--------|
-| BPP1 | p=50, t=9, pm=0.005 | 49.2 | p=200, t=2, pm=0.02 | 1133.4 |
-| BPP2 | p=50, t=9, pm=0.005 | 63,128 | p=200, t=2, pm=0.02 | 394,403 |
-
-- **Selection pressure matters most.** Averaged over the grid, `t=9` gives about 3x lower imbalance than `t=2` on BPP1 (245 vs 721) and about 2x lower on BPP2.
-- **Smaller populations win under a fixed budget.** With only 10,000 evaluations, `p=50` gets many more generations than `p=200` (BPP1 mean d 299 vs 605).
-- **Low mutation is better here.** `pm=0.005` did best across the grid, and `pm=0.05` was clearly worse than `pm=0.01` in the focused comparison for both `t=3` and `t=7`.
-
-These trends hold for both problems, but the weights in BPP2 make its absolute
-imbalances far larger.
-
-![BPP1 configuration comparison](results/bpp1_config_comparison.png)
-![BPP1 generational mean](results/bpp1_generational_mean.png)
+`results/`. `summarise_results.py` prints mean, standard deviation and best
+fitness per configuration, and `plot_generation.py` regenerates the figures.
+I leave the interpretation of the results to the reader.
 
 ## Getting started
 
