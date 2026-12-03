@@ -183,9 +183,7 @@ def run_single_trial(
             writer.writerow(
                 [
                     "problem",
-                    "population",
-                    "bins_b",
-                    "items_k",
+                    "p",
                     "pm",
                     "t",
                     "pc",
@@ -202,8 +200,6 @@ def run_single_trial(
             [
                 p_mode,
                 p,
-                b,
-                k,
                 pm,
                 t,
                 pc,
